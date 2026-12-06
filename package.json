@@ -4,7 +4,7 @@
   "description": "Haushaltsbuch nach der Kakeibo-Methode – offlinefähige PWA, Daten nur auf dem Gerät.",
   "license": "GPL-3.0-or-later",
   "author": "vglns",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

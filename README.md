@@ -9,18 +9,19 @@ Mit KI-Unterstützung entwickelt.
 
 ## Funktionen
 
-Navigation unten wie in nativen Smartphone-Apps: Monat, Wochen, Vermögen, Sinking Funds und ein Menü (Seitenleiste) mit Abschluss und Auswertung.
+Navigation unten wie in nativen Smartphone-Apps: Monat, Wochen, Vermögen, Sinking Funds und ein Menü (Seitenleiste) mit Abschluss, Auswertung, Kategorien und Sicherung.
 
 - Monat: Kakeibo-Rechnung (1)–(6), Tagesbudget, Wochenbalken
-- Wochen: Ausgaben erfassen und per Stift bearbeiten oder löschen, Übertrag von Woche zu Woche
-- Abschluss: die vier Kakeibo-Fragen, Restbudget ins Vermögen buchen, Sicherung, Monatsseite löschen
+- Wochen: Wochenbudgets auf volle 10 € aufgerundet (der Aufschlag geht vom Monatsrest ab), Ausgaben erfassen und per Stift bearbeiten oder löschen, Ausgleich buchen (zusätzliches Geld wie Kleingeld, zählt nicht als Ausgabe), Übertrag von Woche zu Woche
+- Abschluss: Monatsrest ins Vermögen buchen, die vier Kakeibo-Fragen, Wochen im Überblick, Monatsseite löschen
 - Auswertung: Monat/Jahr, Kategorien, gestapelte Säulen
-- Vermögen: Konten (Zielsparsumme und Restbudget getrennt zuordenbar), Buchungen der letzten sechs Monate mit Salden je Konto, Verlauf für Gesamt und bis zu drei Konten
+- Kategorien: anlegen, umbenennen, sortieren, löschen (die Reihenfolge bestimmt die Farben)
+- Vermögen: Konten (Zielsparsumme und Restbudget getrennt zuordenbar), Buchungen der letzten sechs Monate mit Salden je Konto, alle Buchungen nach Monat und Konto, Verlauf für Gesamt und bis zu drei Konten
 - Sinking Funds: Rhythmus, Ansparplan, Laufzeitende
 - Beispielansicht, Rückgängig-Meldungen, Zeilen per Ziehen oder Pfeiltasten verschieben, Dunkelmodus
 - Sucht beim Öffnen, bei neuer Verbindung und stündlich nach Updates
 
-**Sicherung:**
+**Sicherung** (im Menü):
 - *Als Datei sichern*: Auf dem iPhone öffnet sich das Teilen-Menü, dort „In Dateien sichern“ wählen. Am Rechner wird die Datei heruntergeladen. Der Dateiname lautet `kakeibo-sicherung-JJJJ-MM-TT.json`.
 - *Datei einspielen…*: Liest eine `.json`-Sicherung ein. Vor dem Ersetzen fragt die App nach, danach lässt es sich rückgängig machen.
 - *Über die Zwischenablage*: Sicherung als Text kopieren und an anderer Stelle wieder einfügen.

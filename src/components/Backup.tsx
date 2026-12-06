@@ -7,7 +7,6 @@ const lastBackup = () => { try { return localStorage.getItem(LAST) } catch { ret
 const markBackup = () => { try { localStorage.setItem(LAST, new Date().toISOString()) } catch { /* egal */ } }
 const fileName = () => `kakeibo-sicherung-${new Date().toISOString().slice(0, 10)}.json`
 
-/** Sicherung als .json-Datei oder über die Zwischenablage (Textfeld). */
 export function Backup({ compact }: { compact?: boolean }) {
   const [msg, setMsg] = useState('')
   const [pending, setPending] = useState<RawState | null>(null)
@@ -60,7 +59,7 @@ export function Backup({ compact }: { compact?: boolean }) {
   const last = lastBackup()
   return (<>
     {!compact && <><h3>Daten sichern</h3>
-      <p className="mute text-sm">Deine Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig als Datei, z. B. in „Dateien“ oder auf dem NAS.</p></>}
+      <p className="mute text-sm">Deine Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig als Datei, z. B. in der Dateien-App oder in einem Cloud-Speicher.</p></>}
     <div className="acts justify-start!">
       <button type="button" className="btn pri" onClick={saveFile}>Als Datei sichern</button>
       <button type="button" className="btn" onClick={() => file.current?.click()}>Datei einspielen…</button>

@@ -2,13 +2,12 @@ import { useSyncExternalStore } from 'react'
 import { ensureState, today, type State } from './lib/kakeibo'
 import { loadState, requestPersist, saveState } from './lib/storage'
 
-export type Tab = 'monat' | 'wochen' | 'abschluss' | 'ausw' | 'verm' | 'funds'
+export type Tab = 'monat' | 'wochen' | 'abschluss' | 'ausw' | 'verm' | 'funds' | 'kats' | 'sich'
 type Toast = { msg: string; undo?: () => void; id: number }
 
 const { TK } = today()
 
 /**
- * Bewusst einfach: ein veränderlicher Zustand S, nach jeder Änderung commit().
  * React rendert über useSyncExternalStore neu, gespeichert wird 700 ms verzögert.
  */
 export const app = {

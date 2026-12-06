@@ -59,7 +59,7 @@ export function Cats() {
     toast(`„${c.n || 'Kategorie'}“ entfernt – zugeordnete Posten laufen unter „Ohne Kategorie“`, () => { app.S.cats.splice(ix, 0, c); commit() })
   }
   return (
-    <section className="card mt-5"><details><summary className="font-semibold text-base">Kategorien verwalten ({S.cats.length})</summary>
+    <section className="card"><h2 className="text-xl">Kategorien</h2>
       <p className="mute text-sm mt-1.5 mb-2.5">Die Reihenfolge bestimmt die Farben: Die ersten acht bekommen eine eigene Farbe, alle weiteren werden grau dargestellt.</p>
       {S.cats.map((c, i) => <div key={c.id} className="catrow row" data-rl="cats" data-rid={c.id}>
         <Handle list={S.cats} item={c} group="cats" /><i className="dot" style={{ background: idxCol(i) }} />
@@ -68,7 +68,7 @@ export function Cats() {
       <button type="button" className="add ml-0!" onClick={() => {
         S.cats.push({ id: uid(), n: '' }); commit()
         requestAnimationFrame(() => { const c = document.querySelectorAll<HTMLInputElement>('.catrow input'); c[c.length - 1]?.focus() })
-      }}>+ Kategorie</button></details></section>
+      }}>+ Kategorie</button></section>
   )
 }
 
@@ -81,7 +81,7 @@ export function Auswertung() {
         <button type="button" aria-pressed={amode === 'm'} onClick={() => { app.amode = 'm'; commit(false) }}>Monat</button>
         <button type="button" aria-pressed={amode === 'y'} onClick={() => { app.amode = 'y'; commit(false) }}>Jahr</button></div></div>
   )
-  if (!keys.length) return <><section className="card">{head}<p className="mute mt-4 mb-0">{amode === 'y' ? `Für ${y} gibt es noch keine Monatsseiten.` : 'Für diesen Monat gibt es noch keine Monatsseite.'}</p></section><Cats /></>
+  if (!keys.length) return <><section className="card">{head}<p className="mute mt-4 mb-0">{amode === 'y' ? `Für ${y} gibt es noch keine Monatsseiten.` : 'Für diesen Monat gibt es noch keine Monatsseite.'}</p></section></>
   const r = agg(S, keys)
   const flow: [string, number, string][] = [['Fixkosten', r.own, 'var(--c1)'], ['Sinking Funds', r.sf, 'var(--c7)'], ['Variable Ausgaben', r.spent, 'var(--c2)'], ['Sparziel', r.goal, 'var(--c3)'], ['Rest', Math.max(0, r.rest), 'var(--c4)']]
   const base = Math.max(r.incT, flow.reduce((a, f) => a + f[1], 0), 0.01)
@@ -112,6 +112,5 @@ export function Auswertung() {
         : <p className="mute">Noch keine Ausgaben.</p>}
       {miss > 0 && <p className="hint">{miss} {miss === 1 ? 'Posten hat' : 'Posten haben'} noch keine Kategorie und {miss === 1 ? 'läuft' : 'laufen'} unter „Ohne Kategorie“. Zuordnen kannst du sie auf der <button type="button" className="link" onClick={() => go('monat')}>Monatsseite</button> bzw. bei den <button type="button" className="link" onClick={() => go('funds')}>Sinking Funds</button>.</p>}
     </section>
-    <Cats />
   </>)
 }

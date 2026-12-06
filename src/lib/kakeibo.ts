@@ -1,8 +1,6 @@
-/* Rechenlogik (rein, ohne Seiteneffekte). tests/fixtures/reference-logic.js ist die Referenz dafür. */
-
 export type Row = { id: string; n: string; a: number; c?: string }
 export type Entry = { id: string; d: number; a: number; c?: string; t?: string }
-export type Month = { income: Row[]; fixed: Row[]; goal: number; log: Entry[]; note: string }
+export type Month = { income: Row[]; fixed: Row[]; goal: number; log: Entry[]; note: string; ausgl?: Entry[] }
 export type Fund = {
   id: string; name: string; amount: number; start: string; interval: number; end: string
   cat?: string; custom?: boolean; endM?: string; endY?: string
@@ -78,7 +76,8 @@ export const sfTotal = (funds: Fund[], k: string) => r2(funds.reduce((a, f) => a
 
 export type Week = {
   s: number; e: number; days: number
-  adj: number; budget: number; carryIn: number; avail: number; spent: number; rest: number
+  /** adj: Rundungscent (letzte Woche) · raw: Budget vor dem Aufrunden · up: Aufrundung · ausgl: Ausgleich in dieser Woche */
+  adj: number; raw: number; up: number; budget: number; carryIn: number; avail: number; spent: number; ausgl: number; rest: number
 }
 export function weeksOf(k: string) {
   const [y, m] = pk(k), n = daysIn(k), w: { s: number; e: number; days: number }[] = []
@@ -92,7 +91,15 @@ export function weeksOf(k: string) {
   return w
 }
 
-export function calc(S: Pick<State, 'funds' | 'months'>, k: string) {
+export const ROUND_STEP = 10
+/** Positiven Betrag auf die nächste volle Stufe aufrunden (in Cent gerechnet, damit 100,00 genau 100 bleibt) */
+export const ceilTo = (v: number, step: number) => {
+  if (!(step > 0) || !(v > 0)) return v
+  const c = Math.round(v * 100), sc = Math.round(step * 100)
+  return (Math.ceil(c / sc) * sc) / 100
+}
+
+export function calc(S: Pick<State, 'funds' | 'months'>, k: string, step = ROUND_STEP) {
   const m = S.months[k]
   const sum = (l?: { a: number }[]) => r2((l || []).reduce((a, r) => a + (+r.a || 0), 0))
   const inc = sum(m.income), own = sum(m.fixed), sf = sfTotal(S.funds, k), fix = r2(own + sf), cap = r2(inc - fix)
@@ -100,22 +107,32 @@ export function calc(S: Pick<State, 'funds' | 'months'>, k: string) {
   const day = bud >= 0 ? Math.floor((bud / n) * 100) / 100 : r2(bud / n)
   const spentDay: number[] = Array(n + 2).fill(0)
   ;(m.log || []).forEach(e => { if (e.d >= 1 && e.d <= n) spentDay[e.d] = r2(spentDay[e.d] + (+e.a || 0)) })
+  const ausglDay: number[] = Array(n + 2).fill(0)
+  ;(m.ausgl || []).forEach(e => { if (e.d >= 1 && e.d <= n) ausglDay[e.d] = r2(ausglDay[e.d] + (+e.a || 0)) })
   const adj = r2(bud - day * n)
   let carry = 0
   const weeks: Week[] = weeksOf(k).map((w0, i, arr) => {
     const L = i === arr.length - 1
     const w = { ...w0 } as Week
     w.adj = L ? adj : 0
-    w.budget = r2(day * w.days + w.adj)
+    w.raw = r2(day * w.days + w.adj)
+    w.budget = ceilTo(w.raw, step)
+    w.up = r2(w.budget - w.raw)
     w.carryIn = carry
     w.avail = r2(w.budget + carry)
     w.spent = r2(spentDay.slice(w.s, w.e + 1).reduce((a, b) => a + b, 0))
-    w.rest = r2(w.avail - w.spent)
+    w.ausgl = r2(ausglDay.slice(w.s, w.e + 1).reduce((a, b) => a + b, 0))
+    w.rest = r2(w.avail + w.ausgl - w.spent)
     carry = w.rest
     return w
   })
   const spent = r2(spentDay.reduce((a, b) => a + b, 0))
-  return { inc, own, sf, fix, cap, goal, bud, n, day, weeks, spent, rest: r2(bud - spent), spentDay }
+  const ausgl = r2(ausglDay.reduce((a, b) => a + b, 0))
+  /** Summe der Aufrundungen: so viel mehr steckt in den Umschlägen als das Budget (5) hergibt */
+  const up = r2(weeks.reduce((a, w) => a + w.up, 0))
+  // Monatsrest: Budget + Ausgleich − Ausgaben. Die Aufrundung geht davon ab, sobald sie ausgegeben wird;
+  // was im Umschlag übrig ist, steht im Rest der letzten Woche (= Monatsrest + Aufrundung).
+  return { inc, own, sf, fix, cap, goal, bud, n, day, weeks, spent, ausgl, up, envelope: weeks.length ? weeks[weeks.length - 1].rest : 0, rest: r2(bud + ausgl - spent), spentDay, ausglDay }
 }
 export type Calc = ReturnType<typeof calc>
 
@@ -128,7 +145,6 @@ export const today = () => {
   return { TK: mk(d.getFullYear(), d.getMonth() + 1), TD: d.getDate() }
 }
 
-/** Ergänzt fehlende Kategorien, Konten, Buchungen. */
 export function ensureState(o: RawState, TK = today().TK): State {
   const S = o as State
   if (!Array.isArray(S.cats)) S.cats = DEFCATS.map(n => ({ id: uid(), n }))
@@ -143,7 +159,6 @@ export function ensureState(o: RawState, TK = today().TK): State {
   return S
 }
 
-/** Prüfung einer Sicherung: months muss ein Objekt, funds ein Array sein. */
 export function parseBackup(text: string): RawState | null {
   let o: unknown
   try { o = JSON.parse(text) } catch { return null }

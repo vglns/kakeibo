@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cx } from '../lib/format'
 import { app, commit, type Tab } from '../store'
-import { CalIcon, ChartIcon, CheckListIcon, CoinsIcon, MenuIcon, SafeIcon } from './icons'
+import { BackupIcon, CalIcon, ChartIcon, CheckListIcon, CoinsIcon, MenuIcon, SafeIcon, TagIcon } from './icons'
 
 export function goTab(t: Tab) {
   if (app.tab !== t) { app.tab = t; window.scrollTo(0, 0) }
@@ -17,9 +17,11 @@ const MAIN: [Tab, string, JSX.Element][] = [
 const MENU: [Tab, string, JSX.Element][] = [
   ['abschluss', 'Abschluss', <CheckListIcon />],
   ['ausw', 'Auswertung', <ChartIcon />],
+  ['kats', 'Kategorien', <TagIcon />],
+  ['sich', 'Sicherung', <BackupIcon />],
 ]
 
-/** Untere Leiste wie in nativen iPhone-Apps, Abschluss und Auswertung in der Seitenleiste */
+/** Untere Leiste wie in nativen iPhone-Apps, Abschluss, Auswertung, Kategorien und Sicherung in der Seitenleiste */
 export function TabBar() {
   const [open, setOpen] = useState(false)
   const inMenu = MENU.some(([t]) => t === app.tab)

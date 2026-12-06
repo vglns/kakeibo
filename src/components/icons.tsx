@@ -77,3 +77,23 @@ export function ChartIcon({ className }: P) {
     </svg>
   )
 }
+
+/** Etikett für Kategorien */
+export function TagIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4.5 6.5v6.17a2 2 0 0 0 .59 1.41l9.33 9.33a2 2 0 0 0 2.83 0l6.17-6.17a2 2 0 0 0 0-2.83L14.09 5.09a2 2 0 0 0-1.42-.59H6.5a2 2 0 0 0-2 2z" />
+      <circle cx="9.5" cy="9.5" r="1.6" />
+    </svg>
+  )
+}
+
+/** Ordner mit Pfeil für die Sicherung */
+export function BackupIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M3.5 8a2 2 0 0 1 2-2h5l2.5 2.5h9.5a2 2 0 0 1 2 2V21a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2z" />
+      <path d="M14 19.5v-7M10.8 15.5l3.2 3.5 3.2-3.5" />
+    </svg>
+  )
+}

@@ -19,9 +19,9 @@ page.on('pageerror', e => errors.push(e.message))
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
 
 await page.goto(URL)
-/** Reiter öffnen: unten direkt, Abschluss und Auswertung über das Menü */
+/** Reiter öffnen: unten direkt, Abschluss, Auswertung, Kategorien und Sicherung über das Menü */
 async function tab(name) {
-  if (name === 'Abschluss' || name === 'Auswertung') {
+  if (['Abschluss', 'Auswertung', 'Kategorien', 'Sicherung'].includes(name)) {
     await page.getByRole('button', { name: 'Menü' }).click()
     await page.getByRole('dialog', { name: 'Weitere Bereiche' }).getByRole('button', { name }).click()
     await page.getByRole('dialog', { name: 'Weitere Bereiche' }).waitFor({ state: 'detached' })
@@ -79,6 +79,34 @@ await dlg.getByRole('button', { name: 'Speichern' }).click()
 await page.getByText('Gespeichert', { exact: true }).waitFor()
 if (SHOTS) await page.screenshot({ path: SHOTS + '/2-wochen.png' })
 
+// Wochenbudgets auf volle 10 € aufgerundet
+const budgets = await page.locator('article.wk dl.kv dd').evaluateAll(ds => ds.filter((d, i) => d.previousElementSibling?.textContent?.startsWith('Wochenbudget')).map(d => d.textContent))
+const euro = t => +t.replace(/[^\d,-]/g, '').replace(',', '.')
+ok(budgets.length >= 4 && budgets.every(t => euro(t) % 10 === 0), 'Wochenbudgets auf volle 10 € gerundet: ' + budgets.join(' | '))
+
+// Ausgleich buchen, bearbeiten, löschen
+const wk = page.locator('article.wk', { has: page.locator('.ent', { hasText: 'Bäcker' }) })
+const restOf = async () => euro(await wk.locator('dt', { hasText: /^Rest$/ }).locator('xpath=following-sibling::dd[1]').textContent())
+const r0 = await restOf()
+await page.getByRole('button', { name: 'Ausgleich', exact: true }).click()
+ok(await page.locator('#fc').count() === 0, 'Ausgleich ohne Kategorie')
+await page.locator('#fa').fill('5')
+await page.locator('#fn').fill('Kleingeld')
+await page.getByRole('button', { name: 'Buchen' }).click()
+await page.locator('.ent.ausgl').first().waitFor()
+ok(Math.abs((await restOf()) - r0 - 5) < 0.001, 'Ausgleich erhöht den Wochenrest um 5 €')
+await page.getByRole('button', { name: 'Ausgleich „Kleingeld“ bearbeiten' }).click()
+const dlgA = page.getByRole('dialog', { name: 'Ausgleich bearbeiten' })
+ok(await dlgA.getByLabel('Kategorie').count() === 0, 'Ausgleich-Fenster ohne Kategorie')
+await dlgA.getByLabel('Betrag').fill('3')
+await dlgA.getByRole('button', { name: 'Speichern' }).click()
+ok(Math.abs((await restOf()) - r0 - 3) < 0.001, 'Ausgleich bearbeitet')
+if (SHOTS) await page.screenshot({ path: SHOTS + '/2b-ausgleich.png' })
+await page.getByRole('button', { name: 'Ausgleich „Kleingeld“ bearbeiten' }).click()
+await dlgA.getByRole('button', { name: 'Ausgleich löschen' }).click()
+ok(await page.locator('.ent.ausgl').count() === 0 && Math.abs((await restOf()) - r0) < 0.001, 'Ausgleich gelöscht')
+await page.getByRole('button', { name: 'Ausgabe', exact: true }).click()
+
 // Neu laden → Daten aus IndexedDB
 await page.reload()
 await tab('Wochen')
@@ -96,13 +124,17 @@ ok(fontsOk, 'Schriften offline verfügbar')
 await ctx.setOffline(false)
 
 // Export als Datei
-await tab('Abschluss')
+await tab('Sicherung')
 await page.evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }) })
 const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()])
 const path = await dl.path()
 const backup = JSON.parse(readFileSync(path, 'utf8'))
 ok(dl.suggestedFilename().startsWith('kakeibo-sicherung-') && Object.keys(backup.months).length === 1, 'Export als Datei: ' + dl.suggestedFilename())
+await tab('Abschluss')
 if (SHOTS) await page.screenshot({ path: SHOTS + '/3-abschluss.png', fullPage: true })
+const order = await page.locator('main section.card h2, main .btn.warn').allTextContents()
+ok(/Fragen/.test(order[0]) && order[1] === 'Wochen im Überblick' && order[2] === 'Monatsseite löschen' && await page.getByText('Als Datei sichern').count() === 0,
+  'Abschluss: Fragen, Wochen im Überblick, Löschen am Ende, Sicherung nicht mehr hier')
 
 // Monat löschen (Zwei-Klick), dann Datei-Import mit Rückfrage
 await page.getByRole('button', { name: 'Monatsseite löschen' }).click()
@@ -115,7 +147,7 @@ ok(await page.locator('.ent', { hasText: 'Bäcker' }).count() === 1, 'Datei-Impo
 
 // Import einer minimalen Sicherung über die Zwischenablage (Textfeld)
 const minimalBackup = { funds: [{ id: 'f1', name: 'Kfz-Versicherung', amount: 540, start: '2026-03', interval: 12, end: '' }], months: { [PREV2]: { income: [{ id: 'a', n: 'Gehalt', a: 2850 }], fixed: [{ id: 'b', n: 'Miete', a: 890 }], goal: 300, log: [], note: '' } } }
-await tab('Abschluss')
+await tab('Sicherung')
 await page.getByText('Über die Zwischenablage').click()
 await page.getByLabel('Sicherung', { exact: true }).fill(JSON.stringify(minimalBackup))
 await page.getByRole('button', { name: 'Sicherung einfügen' }).click()
@@ -128,7 +160,7 @@ const many = { funds: [], months: { [CUR]: { income: [{ id: 'a', n: 'Gehalt', a:
   accs: [{ id: 't', n: 'Tagesgeld', open: 1000, since: YEAR_AGO, sav: true }, { id: 'b', n: 'Bargeld', open: 50, since: YEAR_AGO, sav: false }], moves: [] }
 await page.getByRole('button', { name: 'Vorheriger Monat' }).click()
 await page.getByRole('button', { name: 'Vorheriger Monat' }).click() // vorletzter Monat hat eine Monatsseite
-await tab('Abschluss')
+await tab('Sicherung')
 await page.getByText('Über die Zwischenablage').click()
 await page.getByLabel('Sicherung', { exact: true }).fill(JSON.stringify(many))
 await page.getByRole('button', { name: 'Sicherung einfügen' }).click()
@@ -144,12 +176,34 @@ await page.getByRole('button', { name: /Rest übernehmen/ }).click()
 ok(await page.locator('.restbox', { hasText: 'auf Bargeld' }).count() === 1, 'Restbudget wird auf Bargeld gebucht')
 await page.getByText('Gespeichert', { exact: true }).waitFor()
 
+// Buchungen anzeigen: Fenster mit eingeklappten Monaten, darin nach Konten
+await tab('Vermögen')
+await page.locator('#mva').selectOption({ label: 'Bargeld' })
+await page.locator('#mvt').selectOption({ label: 'Einzahlung' })
+await page.locator('#mvv').fill('25')
+await page.locator('#mvn').fill('Geburtstagsgeld')
+await page.getByRole('button', { name: 'Buchen', exact: true }).click()
+await page.getByRole('button', { name: 'Buchungen anzeigen' }).click()
+const mvs = page.getByRole('dialog', { name: 'Buchungen' })
+await mvs.waitFor()
+ok(await mvs.locator('details.mvm').count() >= 1 && await mvs.locator('details.mvm[open]').count() === 0, 'Buchungsfenster: Monate eingeklappt')
+await mvs.locator('details.mvm summary').first().click()
+ok(await mvs.locator('details.mvm[open] .mva h3').allTextContents().then(t => t.includes('Bargeld')) && await mvs.getByText('Geburtstagsgeld').isVisible(), 'Monat aufgeklappt: Buchungen nach Konten')
+if (SHOTS) await page.screenshot({ path: SHOTS + '/4-buchungen.png' })
+await mvs.getByRole('button', { name: 'Fertig' }).click()
+await mvs.waitFor({ state: 'detached' })
+
+// Kategorien als eigener Bereich
+await tab('Kategorien')
+ok(await page.locator('.catrow input').count() >= 5, 'Kategorien im eigenen Bereich')
+await page.getByText('Gespeichert', { exact: true }).waitFor()
+
 // Beispielansicht: alle Reiter rendern ohne Fehler
 await page.evaluate(() => indexedDB.deleteDatabase('kakeibo'))
 await page.evaluate(() => localStorage.clear())
 await page.reload()
 await page.getByRole('button', { name: 'Beispiel ansehen' }).click()
-for (const t of ['Monat', 'Wochen', 'Abschluss', 'Auswertung', 'Vermögen', 'Sinking Funds']) {
+for (const t of ['Monat', 'Wochen', 'Abschluss', 'Auswertung', 'Kategorien', 'Sicherung', 'Vermögen', 'Sinking Funds']) {
   await tab(t)
   await page.waitForTimeout(150)
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/demo-${t.replace(/\W/g, '')}.png`, fullPage: true })

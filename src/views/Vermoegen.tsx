@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { addM, calc, ensureState, restAcc, mk, mvVal, num, pk, r2, restMove, uid, type Account, type Move, type MoveType, type VermRow, vermRows } from '../lib/kakeibo'
 import { cx, eur, lab, MN, sgn } from '../lib/format'
 import { app, commit, toast, TODAY } from '../store'
@@ -91,6 +91,49 @@ function MoveForm({ rows }: { rows: VermRow[] }) {
   )
 }
 
+/** Fenster mit allen Buchungen: Monate eingeklappt, darin nach Konten sortiert */
+function MovesSheet({ onClose }: { onClose: () => void }) {
+  const S = app.S
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') onClose() }
+    document.addEventListener('keydown', key)
+    const ov = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', key); document.body.style.overflow = ov }
+  }, [onClose])
+  const months = [...new Set(S.moves.map(m => m.k))].sort().reverse()
+  const remove = (mv: Move) => {
+    const i = S.moves.indexOf(mv); if (i < 0) return
+    S.moves.splice(i, 1); commit()
+    toast('Buchung entfernt', () => { app.S.moves.splice(i, 0, mv); commit() })
+  }
+  const accOrder = (id: string) => { const i = S.accs.findIndex(a => a.id === id); return i < 0 ? 999 : i }
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mvs-title" onClick={ev => ev.stopPropagation()}>
+        <div className="modal-head"><span /><h2 id="mvs-title">Buchungen</h2>
+          <button type="button" className="save" onClick={onClose}>Fertig</button></div>
+        {!months.length && <p className="mute">Noch keine Buchungen eingetragen.</p>}
+        <div className="mvs">{months.map(k => {
+          const list = S.moves.filter(m => m.k === k)
+          const sum = r2(list.reduce((s, m) => s + mvVal(m), 0))
+          const accs = [...new Set(list.map(m => m.acc))].sort((a, b) => accOrder(a) - accOrder(b))
+          return <details key={k} className="mvm">
+            <summary><span className="nm">{lab(k)}</span><span className="mute">{list.length} {list.length === 1 ? 'Buchung' : 'Buchungen'}</span><b className={sum < 0 ? 'neg' : ''}>{sgn(sum)}</b></summary>
+            {accs.map(id => <div key={id} className="mva">
+              <h3>{S.accs.find(a => a.id === id)?.n || 'Konto'}</h3>
+              {list.filter(m => m.acc === id).map(m => <div key={m.id} className="mvl">
+                <span><span>{m.t || MT[m.type]}</span>{m.t && m.t !== MT[m.type] && <small>{MT[m.type]}</small>}</span>
+                <b className={mvVal(m) < 0 ? 'neg' : ''}>{sgn(mvVal(m))}</b>
+                <button type="button" className="x" aria-label={`Buchung „${m.t || MT[m.type]}“ löschen`} onClick={() => remove(m)}>×</button></div>)}
+            </div>)}
+          </details>
+        })}</div>
+      </div>
+    </div>
+  )
+}
+
 function AccCard({ a, bal }: { a: Account; bal: number | null }) {
   const S = app.S
   const [sy, sm] = pk(a.since)
@@ -127,6 +170,7 @@ function AccBalances({ bal }: { bal: Record<string, number | null> }) {
 
 export function Vermoegen() {
   const { S, cur } = app, TK = TODAY.TK
+  const [showMoves, setShowMoves] = useState(false)
   const rows = vermRows(S, cur, TK), ref = rows.filter(r => r.k <= cur).pop() || null, ix = ref ? rows.indexOf(ref) : -1, prev = ix > 0 ? rows[ix - 1] : null
   const startTot = r2(S.accs.reduce((s, a) => s + (+a.open || 0), 0))
   const removeMove = (mv: Move) => {
@@ -141,7 +185,9 @@ export function Vermoegen() {
       {ref && <div><div className="mute">seit Start</div><div className={cx('big', ref.tot - startTot < 0 ? 'neg' : 'pos')}>{sgn(r2(ref.tot - startTot))}</div></div>}</div>
       <VermChart rows={rows} startTot={startTot} />
       <p className="mute text-[13px] mt-1.5 mb-0">Ohne Sinking Funds. Die Zielsparsumme wird am Monatsanfang gebucht, sobald die Monatsseite existiert.</p></section>
-    <section className="card mt-5"><h2 className="text-xl">Sonstige Buchung</h2><MoveForm key={S.accs.length + cur} rows={rows} /></section>
+    <section className="card mt-5"><h2 className="text-xl">Sonstige Buchung</h2><MoveForm key={S.accs.length + cur} rows={rows} />
+      <button type="button" className="btn mvshow" onClick={() => setShowMoves(true)}>Buchungen anzeigen</button></section>
+    {showMoves && <MovesSheet onClose={() => setShowMoves(false)} />}
     <section className="card mt-5"><div className="ahead"><h2 className="text-xl">Monatsbuchungen</h2></div>
       <div className="vlist"><div className="vr vh"><span>Monat</span><span>Zielsparsumme</span><span>Restbudget</span><span>Sonstiges</span><span>Saldo</span></div>
         {rows.slice(-6).reverse().map(r => {

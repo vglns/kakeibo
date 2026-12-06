@@ -12,6 +12,8 @@ import { Abschluss } from './views/Abschluss'
 import { Auswertung } from './views/Auswertung'
 import { Vermoegen } from './views/Vermoegen'
 import { Funds } from './views/Funds'
+import { Sicherung } from './views/Sicherung'
+import { Cats } from './views/Auswertung'
 
 function newMonth() {
   const { S, cur } = app
@@ -74,7 +76,7 @@ export default function App() {
   }, [])
   const { S, cur, tab, amode, demo, toast } = app
   const m = S.months[cur]
-  const view = tab === 'funds' ? <Funds /> : tab === 'verm' ? <Vermoegen /> : tab === 'ausw' && amode === 'y' ? <Auswertung />
+  const view = tab === 'sich' ? <Sicherung /> : tab === 'kats' ? <Cats /> : tab === 'funds' ? <Funds /> : tab === 'verm' ? <Vermoegen /> : tab === 'ausw' && amode === 'y' ? <Auswertung />
     : !m ? <Empty /> : tab === 'ausw' ? <Auswertung /> : tab === 'monat' ? <Monat /> : tab === 'wochen' ? <Wochen /> : <Abschluss />
   const nav = (n: number) => { app.cur = addM(app.cur, n); app.lastDay = null; commit(false) }
   return (<>
@@ -91,7 +93,7 @@ export default function App() {
       {demo && <div className="banner"><span>Beispielansicht mit erfundenen Zahlen – nichts davon wird gespeichert.</span>
         <button type="button" className="btn" onClick={() => { app.S = app.demo!; app.demo = null; commit(false) }}>Beispiel beenden</button></div>}
       <main>{app.loaded ? view : null}</main>
-      <p className="foot">Alle Beträge in Euro. Tagesbudget wird auf volle Cent abgerundet; die Rundungscent landen in der letzten Woche des Monats. Alle Daten bleiben auf diesem Gerät.</p>
+      <p className="foot">Alle Beträge in Euro. Wochenbudgets werden auf volle 10 € aufgerundet; der Aufschlag geht vom Monatsrest ab. Ein Ausgleich (z. B. Kleingeld) erhöht den Rest der Woche. Alle Daten bleiben auf diesem Gerät.</p>
     </div>
     {toast && <div className="toast" key={toast.id} role="status"><span>{toast.msg}</span>
       {toast.undo && <button type="button" onClick={() => { const u = toast.undo!; app.toast = null; u() }}>Rückgängig</button>}</div>}

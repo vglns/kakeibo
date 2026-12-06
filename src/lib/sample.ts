@@ -1,6 +1,5 @@
 import { addM, calc, daysIn, DEFCATS, pk, r2, uid, type Entry, type Month, type State } from './kakeibo'
 
-/** Beispieldaten (erfundene Zahlen, werden nie gespeichert). */
 export function sample(TK: string, TD: number): State {
   const k = TK, n = daysIn(k), log: Entry[] = []
   const items: [string, number][] = [['Wocheneinkauf', 62.4], ['Bäcker', 4.8], ['Drogerie', 14.95], ['Mittagessen', 11.5], ['Kino', 13], ['Markt', 18.2], ['Tanken', 54.1]]
@@ -19,6 +18,7 @@ export function sample(TK: string, TD: number): State {
     goal: 300, log: lg, note: '',
   })
   const months: Record<string, Month> = { [k]: mon(log) }
+  if (TD >= 3) months[k].ausgl = [{ id: uid(), d: Math.min(TD, n) - 1, a: 6.5, t: 'Kleingeld' }]
   for (let j = 1; j <= Math.min(4, pk(k)[1] - 1); j++) {
     const pkk = addM(k, -j), nn = daysIn(pkk), lg: Entry[] = []
     for (let d = 1; d <= nn; d++) { if (d % 2 || d % 5 === 0) { const it = items[(d + j) % items.length]; lg.push({ id: uid(), d, a: r2(it[1] * (0.8 + ((d * j) % 5) / 10)), t: it[0], c: C(vc[it[0]]) }) } }

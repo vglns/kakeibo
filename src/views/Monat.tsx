@@ -65,6 +65,8 @@ export function Monat() {
         })}</div>
         <dl className="kv">
           <dt>Ausgegeben im Monat</dt><dd>{eur(c.spent)}</dd>
+          {c.ausgl > 0 && <><dt>Ausgleich (Kleingeld)</dt><dd className="pos">+{eur(c.ausgl)}</dd></>}
+          {c.up > 0 && <><dt>Aufrundung Wochenbudgets</dt><dd>{eur(c.up)}</dd></>}
           {cw && <><dt>Diese Woche noch verfügbar</dt><dd className={cw.rest < 0 ? 'neg' : 'pos'}>{eur(cw.rest)}</dd></>}
           <dt className="b">Rest im Monat</dt><dd className={c.rest < 0 ? 'neg' : 'pos'}>{eur(c.rest)}</dd>
           <dt>Sinking Funds diesen Monat</dt><dd>{eur(c.sf)}</dd>

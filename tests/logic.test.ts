@@ -41,7 +41,11 @@ describe('Rechenlogik identisch zur Referenz', () => {
     for (let run = 0; run < 300; run++) {
       const { months, funds, keys } = randomState(rand)
       for (const k of keys) {
-        expect(L.calc({ months, funds }, k)).toEqual(O.calc({ months, funds }, k))
+        const mine = L.calc({ months, funds }, k, 0), orig = O.calc({ months, funds }, k)
+        expect(mine.weeks.map(({ s, e, days, adj, budget, carryIn, avail, spent, rest }) => ({ s, e, days, adj, budget, carryIn, avail, spent, rest }))).toEqual(orig.weeks)
+        const { weeks: _a, ausgl: _b, up: _c, envelope: _d, ausglDay: _e, ...restMine } = mine
+        const { weeks: _f, ...restOrig } = orig
+        expect(restMine).toEqual(restOrig)
         for (const f of funds) expect(L.fundInfo(f, k)).toEqual(O.fundInfo(f, k))
       }
     }
@@ -55,7 +59,7 @@ describe('Beispielrechnungen', () => {
     expect(c.bud).toBe(1500)
     expect(c.day).toBe(50)
     S.months['2026-11'].goal = 499.99
-    const d = L.calc(S, '2026-11')
+    const d = L.calc(S, '2026-11', 0)
     expect(d.day).toBe(50)
     expect(d.weeks.at(-1)!.adj).toBe(0.01)
     expect(L.r2(d.weeks.reduce((a, w) => a + w.budget, 0))).toBe(d.bud)
@@ -66,6 +70,49 @@ describe('Beispielrechnungen', () => {
     expect(rates[0]).toBe(8.33)
     expect(rates[11]).toBe(8.37)
     expect(L.r2(rates.reduce((a, b) => a + b, 0))).toBe(100)
+  })
+})
+
+describe('Aufrunden und Ausgleich', () => {
+  it('ceilTo rundet auf volle 10 € auf, glatte Beträge bleiben', () => {
+    expect(L.ceilTo(91.2, 10)).toBe(100)
+    expect(L.ceilTo(106.4, 10)).toBe(110)
+    expect(L.ceilTo(100, 10)).toBe(100)
+    expect(L.ceilTo(100.01, 10)).toBe(110)
+    expect(L.ceilTo(0.01, 10)).toBe(10)
+    expect(L.ceilTo(-5, 10)).toBe(-5)
+    expect(L.ceilTo(0, 10)).toBe(0)
+  })
+  const mon = (log: L.Entry[] = [], ausgl: L.Entry[] = []): L.Month => ({ income: [{ id: 'a', n: 'G', a: 3000 }], fixed: [{ id: 'b', n: 'M', a: 1000 }], goal: 300, log, note: '', ausgl })
+  it('Wochenbudgets aufgerundet, Überträge und Umschlag passen, Monatsrest = Budget − Ausgaben', () => {
+    // Dezember 2026: 31 Tage, Budget 1.700 €, Tagesbudget 54,83 €
+    const S = { funds: [] as L.Fund[], months: { '2026-12': mon([{ id: 'x', d: 2, a: 95 }]) } }
+    const c = L.calc(S, '2026-12')
+    expect(c.day).toBe(54.83)
+    expect(c.weeks.map(w => w.budget)).toEqual(c.weeks.map(w => Math.ceil(w.raw / 10) * 10))
+    c.weeks.forEach(w => expect(w.budget % 10).toBe(0))
+    expect(c.weeks[0].raw).toBe(328.98)   // 1.–6.12.
+    expect(c.weeks[0].budget).toBe(330)
+    expect(c.weeks[0].rest).toBe(235)
+    expect(c.weeks[1].carryIn).toBe(235)
+    expect(c.rest).toBe(1605)
+    expect(c.envelope).toBe(L.r2(c.rest + c.up))
+    expect(L.r2(c.weeks.reduce((a, w) => a + w.budget, 0))).toBe(L.r2(c.bud + c.up))
+  })
+  it('Ausgleich erhöht Wochenrest, Überträge und Monatsrest, zählt nicht als Ausgabe', () => {
+    const S = { funds: [] as L.Fund[], months: { '2026-12': mon([{ id: 'x', d: 2, a: 95 }], [{ id: 'k', d: 3, a: 4.5, t: 'Kleingeld' }]) } }
+    const c = L.calc(S, '2026-12')
+    expect(c.spent).toBe(95)
+    expect(c.ausgl).toBe(4.5)
+    expect(c.weeks[0].ausgl).toBe(4.5)
+    expect(c.weeks[0].rest).toBe(239.5)
+    expect(c.weeks[1].carryIn).toBe(239.5)
+    expect(c.rest).toBe(1609.5)
+  })
+  it('Negatives Budget wird nicht gerundet', () => {
+    const S = { funds: [] as L.Fund[], months: { '2026-12': { ...mon(), goal: 2500 } } }
+    const c = L.calc(S, '2026-12')
+    c.weeks.forEach(w => expect(w.budget).toBe(w.raw))
   })
 })
 
